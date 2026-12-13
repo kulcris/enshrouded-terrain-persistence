@@ -1,35 +1,28 @@
-# Enshrouded Terrain Persistence
+# Enshrouded Terrain Persistence (standalone)
 
-Keep your terrain changes after a server restart—even outside Flame Altar claims. Includes configurable respawn timers for ore and clay, with optional timers for world loot containers and wild resource nodes.
+Keep terrain edits across server restarts, including outside Flame Altar claims.
 
-**Windows dedicated servers. Players do not need to install the mod.**
+Standalone Windows dedicated-server mod. It does not require Enshwick or another mod loader. No client installation is needed.
 
-**Experimental — expect bugs.** This mod is "vibe coded" with AI assistance and has not been tested with extensive terrain changes or heavily modified worlds. Back up your world before using it.
+**Experimental — expect bugs.** This mod is vibe-coded with AI assistance. Back up your world before using it. Terrain persistence, material regeneration, chest refills, and world-item respawns have been tested on a local dedicated server. Testing has been limited: extensive terrain changes, large servers, and heavily modified worlds have not been tested.
 
-[Download the latest release](https://github.com/kulcris/enshrouded-terrain-persistence/releases/latest)
+The standalone release uses runtime signatures rather than fixed executable addresses. Game updates can still break compatibility; this is not a guarantee of support for every game version.
 
 ## Install or update
 
-1. Stop the server. Back up the save folder and existing mod data/settings.
-2. Extract the release ZIP into the folder containing `enshrouded_server.exe`, merging folders and replacing the included files.
-3. If upgrading from v0.4.x, remove the old `mods/terrain_persistence.dll` file. The new mod is in its own folder as shown below. Keep your old `mod-data` and `mod-configs` folders so their journals, timers and settings can be imported.
-4. Start the server.
+1. Stop the server and back up the save folder and existing mod data/settings.
+2. Extract the release ZIP beside `enshrouded_server.exe`.
+3. Replace the old `powrprof.dll`, then start the server.
 
-**Enshwick Alpha 13 is included.** Use the included loader with this version of the mod. If you use other mods, check that they also support Alpha 13 before replacing their loader.
+The package contains only `powrprof.dll`, `README.md`, `LICENSE`, and third-party notices. It cannot coexist with another mod using `powrprof.dll`. This DLL does not load Enshwick; older Enshwick files are not needed or automatically removed. Mods that depend on Enshwick will not be loaded by this package.
 
-```text
-<server folder>/powrprof.dll
-<server folder>/mods/enshwick/enshwick.dll
-<server folder>/mods/terrain-persistence/terrain_persistence.dll
-```
+## Terrain and optional timers
 
-The mod records new terrain edits once installed. It cannot recover changes that were already lost.
+Mined materials other than dirt and ordinary stone—including flint, coal, salt, ores, and clay—return after **30 minutes** by default. Dirt, ordinary stone, and player building blocks remain saved.
 
-## Ore and clay respawns
+Chest and world-placed pickup/node timers are optional and **off by default**. World-placed pickups are not limited to bandages. Player drops, tree/object-generated physics drops, storage, corpses, enemies, and nodes inside Flame Altar claims are excluded. Timers do not copy inventories or delay vanilla resets.
 
-Mined ore and clay return after **30 minutes** by default. Nearby mining shares a timer; mining again in that area restarts the countdown. Other terrain edits stay saved, and player building blocks are preserved.
-
-After the first start, edit the settings beside your world save. For the default world and save folder:
+Create or edit this file under the server's configured `saveDirectory` (usually `savegame`). Create the folders if they do not exist:
 
 ```text
 savegame/world0-mod-settings/kulcr.terrain-persistence/settings.toml
@@ -39,52 +32,29 @@ savegame/world0-mod-settings/kulcr.terrain-persistence/settings.toml
 respawn_ores = true
 ore_respawn_seconds = 1800
 extra_ore_materials = []
+ore_player_exclusion_radius = 32.0
 respawn_chests = false
 chest_respawn_seconds = 1800
 respawn_lootables = false
 lootable_respawn_seconds = 1800
 ```
 
-| Setting | What it does |
-| --- | --- |
-| `respawn_ores` | Set to `false` to keep mined ore and clay removed. |
-| `ore_respawn_seconds` | Delay in seconds: `600` = 10 minutes, `1800` = 30 minutes, `3600` = 1 hour. |
-| `extra_ore_materials` | Optional additional resource material IDs. Leave empty for the default selection. |
-| `respawn_chests` | Enable timers for supported world loot containers. Disabled by default. |
-| `chest_respawn_seconds` | Delay after a container is observed empty. |
-| `respawn_lootables` | Enable timers for placed world pickups, including bandages, and supported wild resource nodes outside claims. Disabled by default. |
-| `lootable_respawn_seconds` | Delay after collecting a pickup or harvesting a supported node. |
+Set `respawn_ores = false` to preserve mined resource cuts instead of regenerating them. To enable either optional feature, set `respawn_chests` or `respawn_lootables` to `true`. Each timer is configured independently in seconds. Existing settings are retained when updating; the values above are the defaults for a new installation.
 
-**Restart after changing settings.** The default selection includes copper, tin, iron, silver, gold, celesthium and clay. Additional material IDs are listed in `ore-materials.txt` in this world's mod-data folder.
+Timers survive restarts and include offline time. Expired material timers wait until every player is more than 32 metres from the deposit; `ore_player_exclusion_radius` controls this distance. Chest and world-item respawns require the area to be loaded, so an expired timer may complete shortly after a player returns. Restart the server after changing settings.
 
-Timers survive restarts, including offline time. Changing the delay affects new timers. Disabling respawns keeps existing timers saved; overdue respawns run when re-enabled.
+Terrain data is stored at `savegame/world0-mod-data/kulcr.terrain-persistence/terrain-delta/records.redb`, relative to your configured save directory. This release targets the dedicated server's `world0` slot.
 
-## World loot and wild resource timers
+## Troubleshooting
 
-Set `respawn_chests` and/or `respawn_lootables` to `true` to enable these experimental features. Each has its own delay; `600` is ten minutes and `3600` is one hour. Restart after changing settings.
+Check `terrain-persistence.log` beside the server executable to confirm the mod started and review any compatibility errors. If respawns seem delayed, check the configured timer, whether the area is loaded, and—for materials—whether every player has moved beyond the exclusion radius.
 
-Already-empty loaded chests also receive a timer. Pickups and nodes are tracked when collected or harvested while the feature is running. The mod asks the game to generate loot from its own templates; it does not copy a player's deposited items or restore a saved inventory. It checks for an existing object before spawning a replacement. Player storage, dropped bags, corpses, enemies, and resource nodes inside Flame Altar claims are excluded.
+## Migration and backups
 
-Chests refill in place, preserving the original scene chest and its loot interaction. Destroyed or removed chests are left to the game's normal resets. Physics drops created by breaking trees or objects are not respawn sources.
-
-Overdue replacements wait until a player is nearby and the area has had time to load. Allow about 15–30 extra seconds near the spot. Normal game resets and natural regrowth still apply and can happen before a custom timer. These timers do not prevent vanilla respawns. Not every quest object or world pickup is a supported resource node.
-
-## Saved data and backups
-
-Terrain edits inside and outside claims are preserved. Enemy respawning and unsupported world objects keep their normal game behavior.
-
-Terrain, ore timers and world-loot/node timers share a compact database. For the default world:
-
-```text
-savegame/world0-mod-data/kulcr.terrain-persistence/terrain-delta/records.redb
-```
-
-Existing journals are imported automatically. Original legacy files are retained as rollback copies; they are no longer updated. The database has a fixed size overhead, so very small journals may use more space, while larger sparse journals benefit from compact records and fewer active files.
-
-Stop the server before backing up or moving the save and its matching `world0-mod-data` and `world0-mod-settings` folders. Replace `world0` with your world's name, and use your configured save folder if it differs. Keep the old `mod-data` and `mod-configs` backups until you have checked the upgraded world.
-
-Large edited areas can take time to restore at startup. Use a normal shutdown to save pending edits. Game or loader updates can require a mod update. Diagnostics are in the timestamped `logs/kulcr.terrain-persistence_*.log` and `logs/enshwick_*.log` files.
+Stop the server before replacing the DLL. Keep matching `world0-mod-data` and `world0-mod-settings` backups. Existing journals are imported when supported and retained as rollback copies. Old Enshwick runtime files are not required.
 
 ## Removing the mod
 
-Stop the server and remove `mods/terrain-persistence`, then start it again. Keep your data backups if you might reinstall. Without the mod, terrain outside claims may reset according to the game's normal behavior. Other mods may still require the Enshwick loader.
+Stop the server and remove the standalone `powrprof.dll`. Without it, terrain outside claims follows normal game behavior.
+
+MIT. See [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

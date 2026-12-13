@@ -1,0 +1,19 @@
+[package]
+name = "terrain-persistence-standalone"
+version = "0.7.0"
+edition = "2024"
+license = "MIT"
+description = "Standalone Enshrouded dedicated-server terrain persistence"
+build = "build.rs"
+
+[lib]
+name = "powrprof"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+redb = "=4.5.0"
+toml = "1.1"
+ruzstd = "0.8"
+iced-x86 = { version = "1.21.0", default-features = false, features = ["std", "decoder", "block_encoder", "instr_info"] }

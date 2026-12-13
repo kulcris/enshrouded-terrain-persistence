@@ -13,3 +13,6 @@ __pycache__/
 /*.py
 /src/selftest.rs
 /src/mip_probe.rs
+
+/standalone/target/
+/standalone/Cargo.lock

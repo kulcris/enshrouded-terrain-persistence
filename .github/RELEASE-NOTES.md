@@ -1,11 +1,11 @@
-Adds optional, independent respawn timers for world loot chests and lootables such as placed bandages and supported wild resource nodes. Ore and clay timers remain separate.
+# Terrain Persistence 0.7.0
 
-The new features are disabled by default. In your world's `settings.toml`, enable `respawn_chests` and/or `respawn_lootables`, then set `chest_respawn_seconds` and `lootable_respawn_seconds`. Both default to 1800 seconds. Restart after changing settings.
+This release is a standalone `powrprof.dll`; it has no Enshwick runtime or loader dependency. Chest and world-placed pickup/node timers remain optional and disabled by default. World-placed pickups are broader than bandages, while player drops and tree/object-generated drops are excluded.
 
-Timers share the compact world database and survive restarts. Empty world chests refill in place, preserving their original scene instance. Destroyed chests remain subject to vanilla resets. Overdue timers wait for a nearby player. Player storage, dropped bags, corpses, enemies and claimed resource nodes are excluded. Vanilla world resets still apply; custom timers do not delay them.
+The package contains only the DLL, README, LICENSE, and third-party notices. Terrain persistence, material regeneration, chest refills, and world-item respawns were tested on a local dedicated server. Respawn searches use nearby-object lookups, and empty-chest discovery runs incrementally to reduce server stalls.
 
-Enshwick Alpha 13 remains bundled. Stop the server and back up the save and its matching mod-data/settings folders before extracting the ZIP into the server folder.
+Material regeneration is enabled by default with a 30-minute timer and a 32-metre player exclusion radius. Flint, clay, and other mined materials are included; dirt and ordinary stone are excluded. Existing configuration is retained.
 
-**Experimental — expect bugs.** This mod is "vibe coded" with AI assistance and has not been tested with extensive terrain changes or heavily modified worlds.
+**Experimental — expect bugs.** This mod is vibe-coded with AI assistance. Testing has not covered extensive terrain changes, large servers, or heavily modified worlds. Runtime signatures reduce reliance on fixed addresses, but game updates can still break compatibility.
 
-[Installation, settings and backups](https://github.com/kulcris/enshrouded-terrain-persistence#install-or-update)
+Back up the save and settings folders, stop the server, replace the old `powrprof.dll`, and restart. Do not run alongside another `powrprof.dll` proxy. Existing Enshwick files are not required or loaded, but are not automatically deleted.

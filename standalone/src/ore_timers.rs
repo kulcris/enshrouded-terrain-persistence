@@ -91,18 +91,44 @@ impl Ores {
         }
         tx.commit().map_err(store::err)
     }
+    #[cfg(test)]
     pub fn due(&self, now: u64, limit: usize) -> io::Result<Vec<(Brick, Image)>> {
+        self.due_away(now, limit, &[])
+    }
+    pub fn due_away(
+        &self,
+        now: u64,
+        limit: usize,
+        players: &[[f64; 3]],
+    ) -> io::Result<Vec<(Brick, Image)>> {
+        self.due_away_radius(now, limit, players, 32.0)
+    }
+    pub fn due_away_radius(
+        &self,
+        now: u64,
+        limit: usize,
+        players: &[[f64; 3]],
+        radius: f64,
+    ) -> io::Result<Vec<(Brick, Image)>> {
+        if !radius.is_finite() || radius < 0.0 {
+            return Err(invalid("invalid player exclusion radius"));
+        }
+        if limit == 0 {
+            return Ok(Vec::new());
+        }
         let tx = self.store.db.begin_read().map_err(store::err)?;
         let timers = tx.open_table(ORES).map_err(store::err)?;
         let deadlines = tx.open_table(DUE).map_err(store::err)?;
         let mut result = Vec::new();
-        for entry in deadlines
-            .range(..=(now, u128::MAX))
-            .map_err(store::err)?
-            .take(limit)
-        {
+        for entry in deadlines.range(..=(now, u128::MAX)).map_err(store::err)? {
             let (entry, _) = entry.map_err(store::err)?;
             let (due, k) = entry.value();
+            if players
+                .iter()
+                .any(|&p| player_near_radius(store::unkey(k), p, radius))
+            {
+                continue;
+            }
             let value = timers
                 .get(k)
                 .map_err(store::err)?
@@ -112,6 +138,9 @@ impl Ores {
                 return Err(invalid("ore deadline index mismatch"));
             }
             result.push((store::unkey(k), image));
+            if result.len() >= limit {
+                break;
+            }
         }
         Ok(result)
     }
@@ -133,6 +162,25 @@ impl Ores {
         tx.commit().map_err(store::err)
     }
 }
+/// Distance to the whole 4-metre brick, rather than just its centre.
+#[cfg(test)]
+fn player_near(key: Brick, player: [f64; 3]) -> bool {
+    player_near_radius(key, player, 32.0)
+}
+fn player_near_radius(key: Brick, player: [f64; 3], radius: f64) -> bool {
+    if player.iter().any(|v| !v.is_finite()) {
+        return true;
+    }
+    let min = key.map(|v| f64::from(v) * 0.5);
+    let squared: f64 = (0..3)
+        .map(|axis| {
+            let delta = player[axis] - player[axis].clamp(min[axis], min[axis] + 4.0);
+            delta * delta
+        })
+        .sum();
+    squared <= radius * radius
+}
+
 pub(crate) fn legacy_records(dir: &Path) -> io::Result<Vec<Record>> {
     if !dir.exists() {
         return Ok(Vec::new());
@@ -238,5 +286,43 @@ mod tests {
         );
         drop(q);
         fs::remove_dir_all(p).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod proximity_tests {
+    #[test]
+    fn blocks_inside_and_boundary_in_world_metres() {
+        let k = [200, 200, 200];
+        assert!(super::player_near(k, [102.0, 102.0, 102.0]));
+        assert!(super::player_near(k, [136.0, 102.0, 102.0]));
+        assert!(!super::player_near(k, [136.1, 102.0, 102.0]));
+        assert!(!super::player_near(k, [136.0, 136.0, 102.0]));
+        assert!(super::player_near(k, [f64::NAN, 0.0, 0.0]));
+    }
+    #[test]
+    fn custom_radius_uses_brick_boundary() {
+        assert!(super::player_near_radius([0, 0, 0], [14.0, 2.0, 2.0], 10.0));
+        assert!(!super::player_near_radius(
+            [0, 0, 0],
+            [14.1, 2.0, 2.0],
+            10.0
+        ));
+    }
+    #[test]
+    fn nearby_deadline_does_not_block_distant_deposit_or_consume_timer() {
+        let p = std::env::temp_dir().join(format!("ore-range-{}", std::process::id()));
+        let mut q = super::Ores::open(&p).unwrap();
+        let mut image = [0xffff; 512];
+        image[0] = 26;
+        q.schedule([0, 0, 0], &image, 10).unwrap();
+        q.schedule([800, 0, 0], &image, 11).unwrap();
+        let players = [[1.0, 1.0, 1.0], [1000.0, 0.0, 0.0]];
+        let due = q.due_away(12, 1, &players).unwrap();
+        assert_eq!(due[0].0, [800, 0, 0]);
+        assert_eq!(q.due_away(12, 8, &[]).unwrap().len(), 2);
+        assert!(q.due_away(9, 8, &[]).unwrap().is_empty());
+        drop(q);
+        std::fs::remove_dir_all(p).unwrap();
     }
 }
